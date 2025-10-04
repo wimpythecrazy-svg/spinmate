@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Hello, World!</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+      <h1 class="title">Hello World! </h1>
+      <p id="currentTime"></p>
+      <script src="script.js"></script>
+  </body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpinMate Student Laundry App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Light background for the overall page */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .mockup {
+            width: 100%;
+            max-width: 420px; /* Standard phone width */
+            height: 800px;
+            background-color: white;
+            border-radius: 2rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 
+                        0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .header-bg {
+            background-color: #06b6d4; /* Teal for branding */
+            height: 120px;
+            padding: 1.5rem;
+            position: relative;
+        }
+        .service-card {
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+            cursor: pointer;
+            background-color: #ffffff;
+            border: 2px solid #e2e8f0;
+        }
+        .service-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(6, 182, 212, 0.2);
+            border-color: #06b6d4;
+        }
+        .icon-large {
+            font-size: 3rem;
+            line-height: 1;
+        }
+        /* Custom icons using Unicode/SVG for visuals */
+        .icon-wash-fold:before { content: "🧺"; }
+        .icon-machine-booking:before { content: "⏱️"; }
+        .icon-user:before { content: "👤"; }
+        .icon-wallet:before { content: "💳"; }
+        .back-button {
+            transition: transform 0.1s;
+        }
+        .back-button:active {
+            transform: scale(0.95);
+        }
+
+        /* Machine status colors */
+        .status-available { background-color: #10b981; } /* Green */
+        .status-inuse { background-color: #f59e0b; } /* Yellow/Orange */
+        .status-reserved { background-color: #3b82f6; } /* Blue */
+    </style>
+</head>
+<body>
+
+<div class="mockup">
+    <!-- Header Section (Always Visible) -->
+    <div id="app-header" class="header-bg">
+        <div class="flex justify-between items-center text-white mb-6">
+            <h1 id="header-title" class="text-3xl font-bold">SPINMATE</h1>
+            <!-- User icons are only shown when logged in -->
+            <div id="user-icons" class="flex space-x-4">
+                <span class="icon-user text-2xl cursor-pointer" title="Profile"></span>
+                <span class="icon-wallet text-2xl cursor-pointer" title="Wallet"></span>
+            </div>
+        </div>
+        <!-- Welcome Message / Subtitle -->
+        <p id="header-subtitle" class="text-white text-lg font-semibold">Welcome, Resident A-402</p>
+    </div>
+
+    <!-- Main Content Area (Dynamic) -->
+    <div id="main-content" class="flex-grow p-6 space-y-6 -mt-10 z-10 overflow-y-auto">
+        <!-- Content will be injected here by JavaScript -->
+    </div>
+
+    <!-- Bottom Navigation (Always Visible but hidden on login) -->
+    <div id="bottom-nav" class="h-16 bg-white border-t border-gray-200 flex justify-around items-center text-gray-500">
+        <a href="#" class="flex flex-col items-center text-teal-600" onclick="showView('home')">
+            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8h5z"/></svg>
+            <span class="text-xs">Home</span>
+        </a>
+        <a href="#" class="flex flex-col items-center hover:text-teal-600">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5h6"></path></svg>
+            <span class="text-xs">Orders</span>
+        </a>
+        <a href="#" class="flex flex-col items-center hover:text-teal-600">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8v8m0-8H9m3 0h3"></path></svg>
+            <span class="text-xs">History</span>
+        </a>
+    </div>
+</div>
+
+<script>
+    const contentDiv = document.getElementById('main-content');
+    const headerTitle = document.getElementById('header-title');
+    const headerSubtitle = document.getElementById('header-subtitle');
+    const bottomNav = document.getElementById('bottom-nav');
+    const userIcons = document.getElementById('user-icons');
+
+    // --- Authentication State ---
+    let isLoggedIn = false;
+    let currentView = 'login'; // Initial view must be login
+    let currentRating = 0; // Global variable for feedback rating
+
+    // --- Data Mockups (Rupee values) ---
+    // UPDATED PRICES: Washers now 30.00, Dryers now 25.00
+    const mockMachines = [
+        { id: 'W1', type: 'Washer', status: 'Available', time: null, cost: 30.00 },
+        { id: 'W2', type: 'Washer', status: 'In Use', time: 15, cost: 30.00 },
+        { id: 'W3', type: 'Washer', status: 'Reserved', time: 5, cost: 30.00 },
+        { id: 'W4', type: 'Washer', status: 'Available', time: null, cost: 30.00 },
+        { id: 'D1', type: 'Dryer', status: 'Available', time: null, cost: 25.00 },
+        { id: 'D2', type: 'Dryer', status: 'In Use', time: 28, cost: 25.00 },
+        { id: 'D3', type: 'Dryer', status: 'Available', time: null, cost: 25.00 },
+        { id: 'D4', type: 'Dryer', status: 'In Use', time: 4, cost: 25.00 },
+    ];
+    
+    // --- Mock Locker Data (Hardcoded for demo) ---
+    // Price changed from 40 Rs/piece to 30 Rs/piece. 45 pieces * 30 Rs = 1350.00
+    const mockLocker = {
+        id: 'C-15',
+        orderId: 'SM783',
+        status: 'Ready',
+        pieces: 45, 
+        service: 'Wash & Fold',
+        cost: 1350.00 
+    };
+
+
+    /** Renders the Login View */
+    function renderLogin() {
+        headerTitle.innerHTML = 'SPINMATE';
+        headerSubtitle.innerHTML = 'Student Laundry Access';
+        userIcons.classList.add('hidden'); // Hide icons when logging in
+        bottomNav.classList.add('hidden'); // Hide nav when logging in
+        
+        contentDiv.innerHTML = `
+            <div class="flex flex-col items-center justify-center h-full p-4">
+                <div class="p-8 bg-white rounded-2xl shadow-xl w-full max-w-sm">
+                    <h2 class="text-3xl font-bold text-center text-teal-600 mb-6">Welcome Back</h2>
+                    <p class="text-center text-gray-500 mb-8">Please sign in with your campus credentials.</p>
+
+                    <form onsubmit="handleLogin(event)" class="space-y-6">
+                        <div>
+                            <label for="student-id" class="block text-sm font-medium text-gray-700">Student ID (e.g., 12345)</label>
+                            <input type="text" id="student-id" required 
+                                class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-teal-500 focus:border-teal-500" 
+                                placeholder="Enter your ID">
+                        </div>
+
+                        <div>
+                            <label for="password" class="block text-sm font-medium text-gray-700">Password</label>
+                            <input type="password" id="password" required 
+                                class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-teal-500 focus:border-teal-500"
+                                placeholder="••••••••">
+                        </div>
+
+                        <button type="submit" 
+                            class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-lg font-semibold text-white bg-teal-600 hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 transition">
+                            Sign In
+                        </button>
+                    </form>
+
+                    <p class="mt-6 text-center text-sm text-gray-500">
+                        <a href="#" class="font-medium text-teal-600 hover:text-teal-500">Forgot ID or Password?</a>
+                    </p>
+                </div>
+                <!-- Note for demo purposes -->
+                <p class="text-sm text-gray-400 mt-4 text-center">Demo: ID: 12345, Password: 54321</p>
+            </div>
+        `;
+        window.handleLogin = handleLogin; 
+    }
+
+    /** Handles the mock login process */
+    function handleLogin(event) {
+        event.preventDefault(); // Stop form submission
+        
+        const studentId = document.getElementById('student-id').value.trim();
+        const password = document.getElementById('password').value.trim();
+
+        // Mock Credentials (12345 / 54321)
+        const mockId = '12345';
+        const mockPassword = '54321';
+
+        if (studentId === mockId && password === mockPassword) {
+            isLoggedIn = true;
+            showView('home');
+            showTemporaryMessage("Welcome!", "You have successfully logged in as Resident A-402.", 'success');
+        } else {
+            isLoggedIn = false;
+            showTemporaryMessage("Login Failed", "Invalid Student ID or Password.", 'error');
+        }
+    }
+
+    /** Handles the mock logout process */
+    function handleLogout() {
+        isLoggedIn = false;
+        showView('login');
+        showTemporaryMessage("Logged Out", "You have been successfully logged out.", 'success');
+        window.handleLogout = handleLogout;
+    }
+
+
+    /** Renders the Home View */
+    function renderHome() {
+        headerTitle.innerHTML = 'SPINMATE';
+        headerSubtitle.innerHTML = 'Welcome, Resident A-402';
+        userIcons.classList.remove('hidden'); // Show icons
+        bottomNav.classList.remove('hidden'); // Show nav
+        
+        contentDiv.innerHTML = `
+            <!-- Logout Button -->
+            <button onclick="handleLogout()" class="w-full mb-4 py-2 bg-red-500 text-white rounded-xl shadow-md font-semibold hover:bg-red-600 transition">
+                Logout
+            </button>
+            
+            <!-- Status Indicator (Locker Pickup) - Clickable! -->
+            <div onclick="showView('lockerStatus')" class="bg-green-600 text-white p-4 rounded-xl shadow-lg font-semibold text-center cursor-pointer transition transform hover:scale-[1.02] border-b-4 border-green-800">
+                <p class="text-xl">🧺 Full Service Order #${mockLocker.orderId}</p>
+                <p class="mt-1 text-sm font-light">Status: **Ready for Pickup!**</p>
+                <p class="text-2xl font-extrabold mt-2">Pickup at Locker ${mockLocker.id}</p>
+                <p class="text-xs font-light mt-1">Tap for details and to unlock</p>
+            </div>
+
+            <h2 class="text-xl font-bold text-gray-800 pt-4">Select Your Laundry Mode</h2>
+
+            <!-- 1. Managed Service Card (Full Service) -->
+            <div id="full-service-card" class="service-card p-5 rounded-2xl shadow-md flex items-center space-x-4">
+                <div class="p-3 bg-teal-100 rounded-full">
+                    <span class="icon-wash-fold icon-large text-teal-600" role="img" aria-label="Washing Basket"></span>
+                </div>
+                <div>
+                    <h3 class="text-2xl font-bold text-gray-800">Full Service</h3>
+                    <p class="text-gray-500 text-sm">Room pickup, wash, dry, fold & room drop-off.</p>
+                    <div class="mt-2 text-sm font-semibold text-teal-600">Schedule Door-to-Door Service</div>
+                </div>
+            </div>
+
+            <!-- 2. Self-Laundry Service Card (Self Wash) -->
+            <div id="self-service-card" class="service-card p-5 rounded-2xl shadow-md flex items-center space-x-4">
+                <div class="p-3 bg-indigo-100 rounded-full">
+                    <span class="icon-machine-booking icon-large text-indigo-600" role="img" aria-label="Timer Clock"></span>
+                </div>
+                <div>
+                    <h3 class="text-2xl font-bold text-gray-800">Self Wash & Dry</h3>
+                    <p class="text-gray-500 text-sm">Book machines, pay, and track cycle via app.</p>
+                    <div class="mt-2 text-sm font-semibold text-indigo-600">Check Machine Availability & Book Now</div>
+                </div>
+            </div>
+
+            <!-- Utility Information -->
+            <div class="pt-4 space-y-3">
+                <div class="flex items-center space-x-3 text-gray-700">
+                    <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <p>Laundry Room Hours: 7:00 AM - 10:00 PM</p>
+                </div>
+                <div class="flex items-center space-x-3 text-gray-700">
+                    <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                    <p>Balance: **₹155.00** (Auto-Deduct Enabled)</p>
+                </div>
+            </div>
+        `;
+
+        document.getElementById('full-service-card').onclick = () => showView('fullService');
+        document.getElementById('self-service-card').onclick = () => showView('selfService');
+    }
+
+    /** Renders the Locker Status View */
+    function renderLockerStatus() {
+        headerTitle.innerHTML = `<button onclick="showView('home')" class="back-button text-white text-2xl mr-2">←</button> Locker Pickup`;
+        headerSubtitle.innerHTML = 'Secure Retrieval for Order #' + mockLocker.orderId;
+        
+        contentDiv.innerHTML = `
+            <div class="space-y-6 pt-4 text-center">
+                <h2 class="text-3xl font-bold text-teal-600">Your Laundry is Ready!</h2>
+                
+                <!-- Locker Indicator -->
+                <div class="bg-white p-8 rounded-2xl shadow-xl border-4 border-teal-500">
+                    <p class="text-xl text-gray-700 font-medium mb-2">Pickup Location:</p>
+                    <div class="text-7xl font-extrabold text-gray-900 leading-none tracking-tight">${mockLocker.id}</div>
+                    <p class="text-lg text-gray-500 mt-1">Locker Number</p>
+                    
+                    <div class="mt-6 border-t pt-4">
+                        <p class="text-sm font-semibold text-red-500">Important: Locker must be retrieved within 24 hours of notification.</p>
+                    </div>
+                </div>
+
+                <!-- Order Details -->
+                <div class="p-4 bg-yellow-100 rounded-xl border border-yellow-300 text-left">
+                    <p class="text-gray-800 font-semibold mb-1">Order #${mockLocker.orderId} Details:</p>
+                    <p class="text-sm text-gray-600">
+                        • Service: ${mockLocker.service}<br>
+                        <!-- Updated to show 'pieces' instead of 'weight' -->
+                        • Total Pieces: **${mockLocker.pieces} pieces**<br>
+                        • Final Charge: **₹${mockLocker.cost.toFixed(2)}**
+                    </p>
+                </div>
+
+                <!-- Unlock Button - Simulated Action -->
+                <button onclick="unlockLocker('${mockLocker.id}')" class="w-full py-4 bg-teal-600 text-white rounded-xl font-bold text-lg shadow-lg hover:bg-teal-700 transition transform hover:scale-[1.01]">
+                    Unlock Locker ${mockLocker.id}
+                </button>
+                
+                <p class="text-xs text-gray-500">Unlocking sends a one-time digital signal to the locker mechanism.</p>
+            </div>
+        `;
+        window.unlockLocker = unlockLocker;
+    }
+    
+    /** Mock function to simulate unlocking the locker */
+    function unlockLocker(lockerId) {
+        showTemporaryMessage("🔓 Success!", `Locker ${lockerId} has been successfully unlocked! Please retrieve your laundry bag now.`, 'success');
+        
+        // After retrieval (simulated timeout), redirect home
+        setTimeout(() => {
+            // In a real app, this would change the status of the order/locker in the database.
+            showView('home'); 
+        }, 3000);
+    }
+
+    /** Renders the Full Service View */
+    function renderFullService() {
+        headerTitle.innerHTML = `<button onclick="showView('home')" class="back-button text-white text-2xl mr-2">←</button> Full Service`;
+        headerSubtitle.innerHTML = 'Schedule Door-to-Door Service';
+        
+        contentDiv.innerHTML = `
+            <!-- Tracking/Order Status Indicator -->
+            <div class="bg-blue-600 text-white p-3 rounded-xl shadow-lg font-semibold text-center flex justify-between items-center">
+                <span>Current Order Status: **Bag Pickup Scheduled**</span>
+                <button class="bg-white text-blue-600 px-3 py-1 rounded-full text-sm font-bold hover:bg-gray-100 transition">
+                    Track 🚚
+                </button>
+            </div>
+
+            <!-- Order Completed Card (Prompt for Feedback) - Note: This is an old order, the Home Screen shows the new one. -->
+            <div class="bg-green-100 p-4 rounded-xl shadow-lg border border-green-300 flex justify-between items-center">
+                <div>
+                    <h3 class="text-lg font-semibold text-green-800">Order #SM783 Complete</h3>
+                    <p class="text-sm text-gray-600">Delivered yesterday. How was the service?</p>
+                </div>
+                <button onclick="showView('feedback')" class="py-2 px-4 bg-green-500 text-white rounded-lg font-bold text-sm hover:bg-green-600 transition">
+                    Rate Now ⭐
+                </button>
+            </div>
+
+            <h2 class="text-xl font-bold text-gray-800 pt-2 mb-4">New Service Options</h2>
+
+            <div class="space-y-4">
+                <!-- Wash & Fold (Now links to the detailed scheduling form) -->
+                <div class="bg-white p-4 rounded-xl shadow-lg border border-teal-300">
+                    <h3 class="text-lg font-semibold text-gray-900">Wash & Fold (Standard)</h3>
+                    <p class="text-sm text-gray-500 mt-1">Cleaning, drying, and folding with **Room Pickup & Drop-off**.</p>
+                    <!-- PRICE: 30.00 / piece -->
+                    <p class="text-xl font-bold text-teal-600 mt-2">₹30.00 <span class="text-sm font-normal text-gray-500">/ piece (min 5 pieces)</span></p>
+                    <button onclick="showView('schedulePickup', 'Wash & Fold')" class="w-full mt-3 py-2 bg-teal-500 text-white rounded-lg font-semibold hover:bg-teal-600 transition">
+                        Schedule Pickup Slot
+                    </button>
+                </div>
+
+                <!-- Dry Cleaning (Now links to the detailed scheduling form) -->
+                <div class="bg-white p-4 rounded-xl shadow-lg border border-indigo-300">
+                    <h3 class="text-lg font-semibold text-gray-900">Dry Cleaning</h3>
+                    <p class="text-sm text-gray-500 mt-1">Special care for suits, dresses, and delicates.</p>
+                    <!-- UPDATED PRICE: from 500.00 to 50.00 -->
+                    <p class="text-xl font-bold text-indigo-600 mt-2">Starts at ₹50.00 <span class="text-sm font-normal text-gray-500">/ item</span></p>
+                    <button onclick="showView('schedulePickup', 'Dry Cleaning')" class="w-full mt-3 py-2 bg-indigo-500 text-white rounded-lg font-semibold hover:bg-indigo-600 transition">
+                        View Price List & Book
+                    </button>
+                </div>
+
+                <!-- Room Service Info -->
+                <div class="pt-4 text-center p-3 bg-gray-100 rounded-lg">
+                    <p class="text-base text-gray-700 font-bold">Door-to-Door Service</p>
+                    <p class="text-sm text-gray-600 mt-1">Service includes **Pickup from Room 402** and **Drop-off to Room 402**.</p>
+                    <p class="text-xs text-gray-400">Next available slot: Tomorrow, 10:00 AM</p>
+                </div>
+            </div>
+        `;
+    }
+
+    /** Renders the Pickup Scheduling Form */
+    function renderSchedulePickup(serviceType = 'Full Service') {
+        headerTitle.innerHTML = `<button onclick="showView('fullService')" class="back-button text-white text-2xl mr-2">←</button> Schedule Pickup`;
+        headerSubtitle.innerHTML = `Book your ${serviceType} service`;
+        
+        // Default pickup date to tomorrow, 10 AM
+        const today = new Date();
+        today.setDate(today.getDate() + 1);
+        const tomorrowDate = today.toISOString().split('T')[0];
+        
+        // Set default placeholder for clothes type based on service
+        const defaultClothesPlaceholder = serviceType === 'Dry Cleaning' ? 'e.g., 1 Suit, 2 Dresses (Dry Clean Only)' : 'e.g., Mostly daily wear (T-shirts, socks), cold wash for all.';
+
+
+        contentDiv.innerHTML = `
+            <div class="space-y-6 pt-4">
+                <h2 class="text-2xl font-bold text-gray-800">${serviceType} Booking</h2>
+                
+                <div class="p-4 bg-white rounded-xl shadow-lg border border-teal-300 space-y-4">
+                    <!-- Service Type (Pre-selected) -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Selected Service</label>
+                        <p class="text-xl font-semibold text-teal-600">${serviceType}</p>
+                    </div>
+
+                    <!-- 1. Approximate Number of Pieces -->
+                    <div>
+                        <!-- Updated label to mention "Number of Pieces" and unit description -->
+                        <label for="approx-weight" class="block text-sm font-medium text-gray-700">
+                            Approximate Number of Pieces <span class="text-xs text-gray-500">(Estimate only, final charge based on verified item count)</span>
+                        </label>
+                        <input type="number" id="approx-weight" value="10" min="1" max="50" step="1" required 
+                            class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-teal-500 focus:border-teal-500" 
+                            placeholder="e.g., 10 pieces">
+                    </div>
+
+                    <!-- 2. Clothes Type Description & Special Instructions -->
+                    <div>
+                        <label for="clothes-type" class="block text-sm font-medium text-gray-700">
+                            Type of Clothes & Special Instructions (MANDATORY)
+                        </label>
+                        <textarea id="clothes-type" rows="3" required
+                            class="mt-1 block w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-teal-500 focus:border-teal-500" 
+                            placeholder="${defaultClothesPlaceholder}"></textarea>
+                    </div>
+                    
+                    <!-- 3. Pickup Date/Time -->
+                    <div>
+                        <label for="pickup-date" class="block text-sm font-medium text-gray-700">Preferred Pickup Date</label>
+                        <input type="date" id="pickup-date" value="${tomorrowDate}" required 
+                            class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-teal-500 focus:border-teal-500">
+                    </div>
+                    <div>
+                        <label for="pickup-time" class="block text-sm font-medium text-gray-700">Preferred Pickup Slot</label>
+                        <select id="pickup-time" required 
+                            class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-teal-500 focus:border-teal-500">
+                            <option value="" disabled selected>Select a 2-hour window</option>
+                            <option value="10:00-12:00">10:00 AM - 12:00 PM</option>
+                            <option value="12:00-14:00">12:00 PM - 2:00 PM</option>
+                            <option value="14:00-16:00">2:00 PM - 4:00 PM</option>
+                            <option value="16:00-18:00">4:00 PM - 6:00 PM</option>
+                        </select>
+                    </div>
+
+                    <!-- Room Information -->
+                    <div class="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                        <p class="text-sm font-semibold text-gray-700">Pickup Location:</p>
+                        <p class="text-base text-gray-600">Your Room: **A-402**</p>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <button onclick="submitSchedule('${serviceType}')" class="w-full py-4 bg-teal-600 text-white rounded-xl font-bold text-lg shadow-lg hover:bg-teal-700 transition transform hover:scale-[1.01]">
+                    Confirm Schedule & Request Pickup
+                </button>
+            </div>
+        `;
+        window.submitSchedule = submitSchedule;
+    }
+    
+    /** Handles the simulated schedule submission */
+    function submitSchedule(serviceType) {
+        // Renaming variable for clarity, but using the same input ID ('approx-weight')
+        const pieces = document.getElementById('approx-weight').value; 
+        const type = document.getElementById('clothes-type').value.trim();
+        const date = document.getElementById('pickup-date').value;
+        const time = document.getElementById('pickup-time').value;
+
+        if (!pieces || !type || !date || !time) {
+            showTemporaryMessage("Missing Information", "Please fill out all required fields (Pieces, Clothes Type, Date, Time) before scheduling.", 'error');
+            return;
+        }
+
+        // Simulate successful submission
+        // Updated message to use 'pieces'
+        showTemporaryMessage("✅ Pickup Requested!", 
+            `Your **${serviceType}** pickup for **${pieces} pieces** of clothes has been scheduled for **${date}** between **${time}**.\n\nInstructions: "${type}"`, 
+            'success');
+            
+        // Redirect back to home after a short delay
+        setTimeout(() => {
+            showView('home'); 
+        }, 3000);
+    }
+
+    /** Renders the Feedback View */
+    function renderFeedback() {
+        headerTitle.innerHTML = `<button onclick="showView('fullService')" class="back-button text-white text-2xl mr-2">←</button> Service Feedback`;
+        headerSubtitle.innerHTML = 'Your opinion matters!';
+        
+        currentRating = 0; // Reset rating on view load
+
+        contentDiv.innerHTML = `
+            <div class="space-y-6 pt-4">
+                <h2 class="text-xl font-bold text-gray-800">Rate Your Full Service Experience</h2>
+
+                <!-- Rating Section -->
+                <div class="bg-white p-5 rounded-xl shadow-md text-center border border-yellow-300">
+                    <p class="text-lg font-semibold mb-3 text-gray-700">Overall Quality:</p>
+                    <div id="rating-stars" class="flex justify-center space-x-2 text-4xl cursor-pointer">
+                        <span data-rating="1" class="text-gray-300 transition hover:text-yellow-400" onclick="setRating(1)">⭐</span>
+                        <span data-rating="2" class="text-gray-300 transition hover:text-yellow-400" onclick="setRating(2)">⭐</span>
+                        <span data-rating="3" class="text-gray-300 transition hover:text-yellow-400" onclick="setRating(3)">⭐</span>
+                        <span data-rating="4" class="text-gray-300 transition hover:text-yellow-400" onclick="setRating(4)">⭐</span>
+                        <span data-rating="5" class="text-gray-300 transition hover:text-yellow-400" onclick="setRating(5)">⭐</span>
+                    </div>
+                    <input type="hidden" id="feedback-rating" value="0">
+                </div>
+
+                <!-- Comments and Follow-up -->
+                <div class="space-y-4">
+                    <label class="block text-sm font-medium text-gray-700">Detailed Comments (Optional):</label>
+                    <textarea id="feedback-comments" rows="4" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-teal-500 focus:border-teal-500" placeholder="Tell us how we did..."></textarea>
+
+                    <!-- Follow-up Checkbox -->
+                    <div class="flex items-start p-3 bg-teal-50 rounded-lg border border-teal-200">
+                        <input id="request-followup" type="checkbox" class="h-5 w-5 text-teal-600 border-gray-300 rounded mt-1">
+                        <label for="request-followup" class="ml-3 text-sm font-medium text-gray-700 cursor-pointer">
+                            Yes, I would like a **follow-up** call/email regarding this feedback.
+                        </label>
+                    </div>
+
+                    <button onclick="submitFeedback()" class="w-full py-3 bg-teal-600 text-white rounded-lg font-bold shadow-lg hover:bg-teal-700 transition">
+                        Submit Feedback
+                    </button>
+                </div>
+            </div>
+        `;
+        window.setRating = setRating; 
+    }
+
+    function setRating(rating) {
+        currentRating = rating;
+        document.getElementById('feedback-rating').value = rating;
+        const stars = document.querySelectorAll('#rating-stars span');
+        stars.forEach(star => {
+            const starRating = parseInt(star.getAttribute('data-rating'));
+            if (starRating <= rating) {
+                star.classList.add('text-yellow-400');
+                star.classList.remove('text-gray-300');
+            } else {
+                star.classList.remove('text-yellow-400');
+                star.classList.add('text-gray-300');
+            }
+        });
+    }
+
+    function submitFeedback() {
+        const rating = document.getElementById('feedback-rating').value;
+        const comments = document.getElementById('feedback-comments').value;
+        const followup = document.getElementById('request-followup').checked;
+
+        if (rating === "0") {
+             // Simple visual alert replacement
+            showTemporaryMessage("🚨 Rating Required", "Please select a star rating before submitting your feedback.", 'error');
+            return;
+        }
+
+        // Confirmation message (Simulated)
+        contentDiv.innerHTML = `
+            <div class="text-center p-8 space-y-4 pt-10">
+                <div class="text-6xl mb-4">✅</div>
+                <h2 class="text-2xl font-bold text-teal-600">Feedback Submitted!</h2>
+                <p class="text-gray-700">Thank you for rating us **${rating}/5 stars**.</p>
+                ${followup ? '<p class="text-base font-semibold text-blue-500">A follow-up has been requested and a SpinMate representative will contact you at your room/email soon.</p>' : '<p class="text-sm text-gray-500">We appreciate your time and look forward to your next order.</p>'}
+                <button onclick="showView('home')" class="mt-6 py-3 px-6 bg-teal-600 text-white rounded-full font-semibold shadow-lg hover:bg-teal-700 transition">
+                    Return to Home
+                </button>
+            </div>
+        `;
+        headerSubtitle.innerHTML = 'Thank you!';
+    }
+    
+    // Replacement for alert/confirm since they are forbidden.
+    function showTemporaryMessage(title, message, type) {
+        const bgColor = type === 'error' ? 'bg-red-500' : 'bg-green-500';
+        const tempMsg = document.createElement('div');
+        tempMsg.className = `fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 p-6 rounded-xl shadow-2xl z-50 text-white text-center ${bgColor} transition-opacity duration-300`;
+        tempMsg.style.width = '80%';
+        tempMsg.innerHTML = `
+            <h3 class="text-xl font-bold mb-2">${title}</h3>
+            <p>${message}</p>
+            <button onclick="tempMsg.remove()" class="mt-4 py-1 px-3 bg-white text-gray-800 rounded-full text-sm font-semibold">OK</button>
+        `;
+        document.body.appendChild(tempMsg);
+        
+        setTimeout(() => {
+            if (tempMsg.parentNode) {
+                tempMsg.remove();
+            }
+        }, 3000);
+    }
+
+    /** Renders the Self Wash View */
+    function renderSelfService() {
+        headerTitle.innerHTML = `<button onclick="showView('home')" class="back-button text-white text-2xl mr-2">←</button> Self Wash & Dry`;
+        headerSubtitle.innerHTML = 'Real-Time Machine Status';
+
+        // Map mock machine data to HTML cards
+        const machineCards = mockMachines.map(machine => {
+            let statusText;
+            let statusColorClass;
+            let actionButton;
+
+            switch (machine.status) {
+                case 'Available':
+                    statusText = 'Available Now';
+                    statusColorClass = 'status-available';
+                    // PRICE UPDATED HERE: uses the new machine.cost (30.00 or 25.00)
+                    actionButton = `<button class="w-full py-2 bg-indigo-600 text-white rounded-lg font-semibold text-sm hover:bg-indigo-700 transition">
+                                        Book Now (₹${machine.cost.toFixed(2)})
+                                    </button>`;
+                    break;
+                case 'In Use':
+                    statusText = `Finishes in ${machine.time} min`;
+                    statusColorClass = 'status-inuse';
+                    actionButton = `<button class="w-full py-2 bg-yellow-600 text-white rounded-lg font-semibold text-sm cursor-not-allowed opacity-75">
+                                        Wait/Queue
+                                    </button>`;
+                    break;
+                case 'Reserved':
+                    statusText = `Reserved (Start in ${machine.time} min)`;
+                    statusColorClass = 'status-reserved';
+                    actionButton = `<button class="w-full py-2 bg-blue-700 text-white rounded-lg font-semibold text-sm cursor-not-allowed opacity-75">
+                                        Reserved
+                                    </button>`;
+                    break;
+            }
+
+            return `
+                <div class="p-4 rounded-xl shadow-lg flex justify-between items-center space-x-4 bg-white border border-gray-200">
+                    <!-- Machine Details -->
+                    <div class="flex items-center space-x-3 flex-grow">
+                        <div class="text-2xl">${machine.type === 'Washer' ? '🧺' : '🔥'}</div>
+                        <div>
+                            <h3 class="text-xl font-bold text-gray-900">${machine.type} ${machine.id}</h3>
+                            <p class="text-sm font-semibold text-white px-2 py-0.5 rounded-full ${statusColorClass}">
+                                ${statusText}
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <!-- Action Button -->
+                    <div class="w-2/5">
+                        ${actionButton}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        contentDiv.innerHTML = `
+            <div class="space-y-4">
+                <div class="bg-indigo-600 text-white p-3 rounded-xl shadow-lg font-semibold text-center">
+                    Tap "Book Now" to reserve a machine for 5 minutes!
+                </div>
+                <h2 class="text-xl font-bold text-gray-800 pt-2 mb-2">Washers (W) & Dryers (D)</h2>
+                ${machineCards}
+            </div>
+        `;
+    }
+
+    /** Main navigation function */
+    function showView(viewName, data = null) {
+        // Enforce login check
+        if (viewName !== 'login' && !isLoggedIn) {
+            viewName = 'login';
+        }
+
+        currentView = viewName;
+        // Scroll to top when changing view
+        contentDiv.scrollTop = 0; 
+        
+        // Ensure user icons and nav are hidden/shown based on login state
+        if (isLoggedIn && viewName !== 'login') {
+            userIcons.classList.remove('hidden');
+            bottomNav.classList.remove('hidden');
+        } else {
+            userIcons.classList.add('hidden');
+            bottomNav.classList.add('hidden');
+        }
+
+        switch (viewName) {
+            case 'login':
+                renderLogin();
+                break;
+            case 'fullService':
+                renderFullService();
+                break;
+            case 'selfService':
+                renderSelfService();
+                break;
+            case 'lockerStatus':
+                renderLockerStatus();
+                break;
+            case 'feedback':
+                renderFeedback();
+                break;
+            case 'schedulePickup':
+                renderSchedulePickup(data);
+                break;
+            case 'home':
+            default:
+                renderHome();
+                break;
+        }
+    }
+
+    // Initialize the application to the login view
+    window.onload = () => showView('login');
+</script>
+
+</body>
+</html>
